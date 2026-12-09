@@ -105,3 +105,35 @@
 .social-shortcuts a:focus-visible {
   background: var(--paper);
 }
+.social-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.social-logo {
+  display: block;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+.instagram-logo {
+  fill: none;
+  stroke: #c13584;
+  stroke-width: 2;
+}
+.instagram-logo .logo-dot {
+  fill: #c13584;
+  stroke: none;
+}
+.facebook-logo {
+  fill: #1877f2;
+}
+.whatsapp-logo {
+  fill: #25d366;
+}
+.call-logo {
+  fill: var(--brand-blue);
+}
+.social-shortcuts a {
+  font-weight: 600;
+}

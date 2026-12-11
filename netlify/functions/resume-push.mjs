@@ -69,10 +69,10 @@ async function manageDevice(request, store) {
 
 async function notifyDevices(store, id) {
   const { blobs } = await store.list({ prefix: 'device/' });
-  if (blobs.length === 0) return;
+  if (blobs.length === 0) return { accepted: 0, failed: 0, statuses: [] };
   const credentials = await pushKeys(store);
   const message = JSON.stringify({ id, title: 'New résumé received', body: 'Open Resourcify Staff CRM to review the application.' });
-  await Promise.allSettled(blobs.map(async ({ key }) => {
+  const deliveries = await Promise.allSettled(blobs.map(async ({ key }) => {
     const device = await store.get(key, { type: 'json' });
     if (!device) return;
     try {
@@ -81,11 +81,16 @@ async function notifyDevices(store, id) {
         timeout: 4000,
         vapidDetails: { subject: `mailto:${adminEmail}`, ...credentials },
       });
+      return 'accepted';
     } catch (error) {
       if (error.statusCode === 404 || error.statusCode === 410) await store.delete(key);
       else console.error('Résumé push delivery failed', error.statusCode ?? error.code);
+      return String(error.statusCode ?? error.code ?? 'unknown');
     }
   }));
+  const results = deliveries.map(result => result.status === 'fulfilled' ? result.value : 'unavailable');
+  const failures = results.filter(result => result && result !== 'accepted');
+  return { accepted: results.filter(result => result === 'accepted').length, failed: failures.length, statuses: [...new Set(failures)] };
 }
 
 async function saveResume(request, store) {
@@ -133,6 +138,10 @@ export default async function handler(request) {
   try {
     const store = getStore({ name: 'resume-push', consistency: 'strong' });
     if (action === 'device' && ['GET', 'PUT', 'DELETE'].includes(request.method)) return await manageDevice(request, store);
+    if (action === 'test' && request.method === 'POST') {
+      if (!await isAdmin(request)) return json({ error: 'Admin sign-in required.' }, 403);
+      return json(await notifyDevices(store, randomUUID()));
+    }
     if (action === 'apply' && request.method === 'POST') return await saveResume(request, store);
     return json({ error: 'Not found.' }, 404);
   } catch (error) {

@@ -80,6 +80,7 @@ async function closeCRM(signOut) {
   if (!staff || saving) return;
   const session = staff;
   $('#crm-push-toggle').hidden = true;
+  $('#crm-push-test').hidden = true;
   $('#crm-push-status').textContent = '';
   session.stopResumeNotifications();
   resumeTimes = [];
@@ -109,16 +110,31 @@ $('#crm-signout').onclick = () => closeCRM(true);
 async function setupStaffPush(session) {
   const button = $('#crm-push-toggle');
   const status = $('#crm-push-status');
+  const test = $('#crm-push-test');
   try {
     const push = await import('./resume-push.js');
     const device = await push.setupResumePush();
     if (staff !== session || !device) return;
     function updateLabel() {
-      button.textContent = push.resumePushEnabled(device) ? 'Disable browser push' : 'Enable browser push';
+      const enabled = push.resumePushEnabled(device);
+      button.textContent = enabled ? 'Disable browser push' : 'Enable browser push';
+      test.hidden = !enabled;
     }
     updateLabel();
     button.hidden = false;
     button.disabled = false;
+    test.onclick = async () => {
+      test.disabled = true;
+      try {
+        const result = await push.testResumePush(device);
+        if (staff === session) status.textContent = result.displayed ? 'This browser shows the notification.'
+          : `Push service accepted ${result.accepted} deliveries; ${result.failed} failed${result.statuses.length ? ` (${result.statuses.join(', ')})` : ''}.`;
+      } catch (error) {
+        if (staff === session) status.textContent = error.message;
+      } finally {
+        test.disabled = false;
+      }
+    };
     button.onclick = async () => {
       button.disabled = true;
       status.textContent = '';

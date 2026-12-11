@@ -49,3 +49,18 @@ export async function disableResumePush(device) {
   await device.subscription.unsubscribe();
   device.subscription = null;
 }
+
+export async function testResumePush(device) {
+  const token = await getAuth(getApp()).currentUser?.getIdToken();
+  if (!token) throw new Error('Sign in to Staff CRM first.');
+  const response = await fetch('/.netlify/functions/resume-push?action=test', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Could not send a test notification.');
+  return {
+    ...result,
+    displayed: (await device.registration.getNotifications()).some(notification => notification.title === 'New résumé received'),
+  };
+}

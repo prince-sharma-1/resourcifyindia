@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isCrmOwner() {
+    function isCrmAdmin() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email_verified == true
@@ -22,10 +22,27 @@ service cloud.firestore {
     }
 
     match /crm/workspace {
-      allow get: if isCrmOwner();
-      allow create: if isCrmOwner() && validWorkspace() && request.resource.data.revision == 1;
-      allow update: if isCrmOwner() && validWorkspace()
+      allow get: if isCrmAdmin();
+      allow create: if isCrmAdmin() && validWorkspace() && request.resource.data.revision == 1;
+      allow update: if isCrmAdmin() && validWorkspace()
         && request.resource.data.revision == resource.data.revision + 1;
+    }
+
+    match /publicJobs/{id} {
+      allow get, list: if true;
+      allow delete: if isCrmAdmin();
+      allow create, update: if isCrmAdmin() && validPublicJob();
+    }
+
+    function validPublicJob() {
+      let job = request.resource.data;
+      return job.keys().hasOnly(['title', 'company', 'sector', 'location', 'salary', 'vacancies'])
+        && job.title is string && job.title.size() > 0 && job.title.size() <= 250
+        && job.company is string && job.company.size() > 0 && job.company.size() <= 250
+        && job.sector in ['Manufacturing', 'Hospitality', 'Industrial', 'Healthcare', 'Business Services']
+        && job.location is string && job.location.size() > 0 && job.location.size() <= 250
+        && job.salary is string && job.salary.size() > 0 && job.salary.size() <= 250
+        && job.vacancies is int && job.vacancies >= 1 && job.vacancies <= 10000;
     }
   }
 }

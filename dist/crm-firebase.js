@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, doc, getDocFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCMgsIcJchKVMffupZsfaylZmxELJwC3MI',
@@ -10,6 +10,7 @@ const app = initializeApp({
 });
 const auth = getAuth(app);
 const workspace = doc(getFirestore(app), 'crm', 'workspace');
+const publicJobs = collection(getFirestore(app), 'publicJobs');
 const recordTypes = ['employees', 'firms', 'jobs', 'enquiries'];
 
 function readWorkspace(snapshot) {
@@ -35,6 +36,26 @@ export async function loadWorkspace() {
   return readWorkspace(await getDocFromServer(workspace));
 }
 
+export async function loadPublicJobs() {
+  const snapshot = await getDocsFromServer(publicJobs);
+  return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+}
+
+function publishedJobs(records) {
+  const firms = new Map(records.firms.map(firm => [firm.id, firm.name]));
+  return new Map(records.jobs.filter(job => job.status === 'Published').map(job => [
+    job.id,
+    {
+      title: job.title,
+      company: firms.get(job.firm),
+      sector: job.sector,
+      location: job.location,
+      salary: job.salary,
+      vacancies: job.vacancies,
+    },
+  ]));
+}
+
 export function saveWorkspace(records, expectedRevision) {
   return runTransaction(getFirestore(app), async transaction => {
     const current = readWorkspace(await transaction.get(workspace));
@@ -42,6 +63,16 @@ export function saveWorkspace(records, expectedRevision) {
       throw new Error('Another session changed the CRM. Close and reopen the workspace to load the latest records.');
     }
     const revision = current.revision + 1;
+    const previous = publishedJobs(current.records);
+    const next = publishedJobs(records);
+    for (const [id, job] of next) {
+      if (JSON.stringify(previous.get(id)) !== JSON.stringify(job)) {
+        transaction.set(doc(publicJobs, id), job);
+      }
+    }
+    for (const id of previous.keys()) {
+      if (!next.has(id)) transaction.delete(doc(publicJobs, id));
+    }
     transaction.set(workspace, { revision, records });
     return revision;
   });

@@ -1,11 +1,17 @@
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+
 self.addEventListener('push', event => {
   const message = event.data?.json();
   if (!message) return;
-  event.waitUntil(self.registration.showNotification(message.title, {
-    body: message.body,
-    icon: '/resourcify-symbol.svg',
-    tag: `resume-${message.id}`,
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(message.title, {
+      body: message.body,
+      icon: '/resourcify-symbol.svg',
+      tag: `resume-${message.id}`,
+    });
+    const cache = await caches.open('resourcify-push-receipt');
+    await cache.put('/last-resume-notification', new Response(message.id));
+  })());
 });
 
 self.addEventListener('notificationclick', event => {

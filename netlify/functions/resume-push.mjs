@@ -140,7 +140,8 @@ export default async function handler(request) {
     if (action === 'device' && ['GET', 'PUT', 'DELETE'].includes(request.method)) return await manageDevice(request, store);
     if (action === 'test' && request.method === 'POST') {
       if (!await isAdmin(request)) return json({ error: 'Admin sign-in required.' }, 403);
-      return json(await notifyDevices(store, randomUUID()));
+      const id = randomUUID();
+      return json({ id, ...await notifyDevices(store, id) });
     }
     if (action === 'apply' && request.method === 'POST') return await saveResume(request, store);
     return json({ error: 'Not found.' }, 404);

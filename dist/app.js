@@ -126,7 +126,7 @@ async function setupStaffPush(session) {
     test.onclick = async () => {
       test.disabled = true;
       try {
-        const result = await push.testResumePush(device);
+        const result = await push.testResumePush();
         if (staff === session) status.textContent = result.displayed ? 'This browser shows the notification.'
           : `Push service accepted ${result.accepted} deliveries; ${result.failed} failed${result.statuses.length ? ` (${result.statuses.join(', ')})` : ''}.`;
       } catch (error) {

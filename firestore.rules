@@ -36,18 +36,33 @@ service cloud.firestore {
 
     match /jobApplications/{id} {
       allow get, list: if isCrmAdmin();
-      allow create: if validApplication();
+      allow create: if validApplication(id);
     }
 
-    function validApplication() {
+    match /jobResumes/{id} {
+      allow get: if isCrmAdmin();
+      allow create: if validResume(id);
+    }
+
+    function validResume(id) {
+      let resume = request.resource.data;
+      let application = getAfter(/databases/$(database)/documents/jobApplications/$(id)).data;
+      return resume.keys().hasOnly(['content'])
+        && resume.content is bytes && resume.content.size() > 4 && resume.content.size() <= 512000
+        && application.hasResume == true && application.createdAt == request.time;
+    }
+
+    function validApplication(id) {
       let application = request.resource.data;
-      return application.keys().hasOnly(['jobId', 'jobTitle', 'company', 'name', 'email', 'phone', 'createdAt'])
+      return application.keys().hasOnly(['jobId', 'jobTitle', 'company', 'name', 'email', 'phone', 'createdAt', 'hasResume'])
         && application.jobId is string && application.jobId.matches('^[a-zA-Z0-9_-]{1,100}$')
         && application.name is string && application.name.trim().size() > 0 && application.name.size() <= 100
         && application.email is string && application.email.size() <= 254
         && application.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')
         && application.phone is string && application.phone.matches('^[+]?[0-9][0-9 ()-]{6,23}$')
         && application.createdAt == request.time
+        && (!('hasResume' in application) || application.hasResume == true
+          && existsAfter(/databases/$(database)/documents/jobResumes/$(id)))
         && matchesPublicOpening(application);
     }
 

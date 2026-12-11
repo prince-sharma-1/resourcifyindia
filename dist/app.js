@@ -50,6 +50,14 @@ openCRM.onclick = async () => {
     await firebase.signIn();
     const { records, revision } = await firebase.loadWorkspace();
     staff = { firebase, revision };
+    const session = staff;
+    session.stopResumeNotifications = firebase.watchResumeApplications(times => {
+      if (staff !== session) return;
+      resumeTimes = times;
+      renderResumeNotification();
+    }, () => {
+      if (staff === session) $('#resume-notification').textContent = 'Résumé alerts unavailable.';
+    });
     records.jobs = records.jobs.map(job => job.status === 'Open' ? { ...job, status: 'Draft' } : job);
     db = records;
     $('#landing').hidden = true;
@@ -70,6 +78,9 @@ openCRM.onclick = async () => {
 async function closeCRM(signOut) {
   if (!staff || saving) return;
   const session = staff;
+  session.stopResumeNotifications();
+  resumeTimes = [];
+  renderResumeNotification();
   db = null;
   staff = null;
   $('#record-dialog').close();
@@ -168,10 +179,16 @@ applicationDialog.oncancel = event => {
 applicationForm.onsubmit = async event => {
   event.preventDefault();
   if (submittingApplication || !applicationJob || applicationSubmit.hidden) return;
-  const details = Object.fromEntries([...new FormData(applicationForm)].map(([key, value]) => [key, value.trim()]));
+  const fields = new FormData(applicationForm);
+  const details = Object.fromEntries(['name', 'email', 'phone'].map(key => [key, fields.get(key).trim()]));
+  const resume = fields.get('resume');
   if (!details.name || !/^[^ @]+@[^ @]+[.][^ @]+$/.test(details.email)
     || !/^[+]?[0-9][0-9 ()-]{6,23}$/.test(details.phone)) {
     applicationStatus.textContent = 'Enter your full name, a valid email address, and a phone number.';
+    return;
+  }
+  if (resume.name && (!resume.name.toLowerCase().endsWith('.pdf') || resume.size < 5 || resume.size > 512000)) {
+    applicationStatus.textContent = 'Choose a PDF résumé up to 500 KB.';
     return;
   }
   submittingApplication = true;
@@ -179,8 +196,13 @@ applicationForm.onsubmit = async event => {
   $('#application-close').disabled = true;
   applicationStatus.textContent = 'Sending your application…';
   try {
+    const content = resume.name ? new Uint8Array(await resume.arrayBuffer()) : null;
+    if (content && new TextDecoder().decode(content.subarray(0, 5)) !== '%PDF-') {
+      applicationStatus.textContent = 'Choose a valid PDF résumé.';
+      return;
+    }
     const firebase = await import('./crm-firebase.js');
-    await firebase.submitApplication(applicationJob, details);
+    await firebase.submitApplication(applicationJob, details, content);
     applicationForm.reset();
     applicationFields.hidden = true;
     applicationSubmit.hidden = true;
@@ -201,6 +223,32 @@ const inbox = $('#applications-inbox');
 const inboxStatus = $('#applications-status');
 const inboxList = $('#applications-list');
 let inboxRequest = 0;
+let resumeTimes = [];
+const resumeSeenKey = 'resourcify-resumes-seen';
+let seenResumeTime = 0;
+try { seenResumeTime = Number(localStorage.getItem(resumeSeenKey)) || 0; } catch {}
+
+function renderResumeNotification() {
+  const count = resumeTimes.filter(time => time > seenResumeTime).length;
+  $('#resume-notification').textContent = count ? `${count} new résumé${count === 1 ? '' : 's'} in Applications.` : '';
+}
+
+async function downloadResume(applicationId, button) {
+  button.disabled = true;
+  try {
+    const content = await staff.firebase.loadResume(applicationId);
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/octet-stream' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'candidate-resume.pdf';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch {
+    inboxStatus.textContent = 'Could not download the résumé. Try again.';
+  } finally {
+    button.disabled = false;
+  }
+}
 inbox.onclose = () => {
   inboxRequest++;
   inboxList.replaceChildren();
@@ -221,7 +269,20 @@ $('#crm-applications').onclick = async () => {
       for (const value of [received, opening, application.name, application.email, application.phone]) {
         row.insertCell().textContent = value;
       }
+      const resumeCell = row.insertCell();
+      if (application.hasResume) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Download PDF';
+        button.onclick = () => downloadResume(application.id, button);
+        resumeCell.append(button);
+        seenResumeTime = Math.max(seenResumeTime, application.createdAt.toMillis());
+      } else {
+        resumeCell.textContent = '—';
+      }
     }
+    try { localStorage.setItem(resumeSeenKey, String(seenResumeTime)); } catch {}
+    renderResumeNotification();
     inboxStatus.textContent = applications.length ? '' : 'No applications received yet.';
   } catch {
     if (inbox.open && request === inboxRequest) {

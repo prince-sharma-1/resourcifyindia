@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction, addDoc, serverTimestamp, query, orderBy } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp, query, orderBy, where, onSnapshot, writeBatch, Bytes } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCMgsIcJchKVMffupZsfaylZmxELJwC3MI',
@@ -12,6 +12,7 @@ const auth = getAuth(app);
 const workspace = doc(getFirestore(app), 'crm', 'workspace');
 const publicJobs = collection(getFirestore(app), 'publicJobs');
 const applications = collection(getFirestore(app), 'jobApplications');
+const resumes = collection(getFirestore(app), 'jobResumes');
 const recordTypes = ['employees', 'firms', 'jobs', 'enquiries'];
 
 function readWorkspace(snapshot) {
@@ -42,19 +43,36 @@ export async function loadPublicJobs() {
   return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
 }
 
-export function submitApplication(job, details) {
-  return addDoc(applications, {
+export function submitApplication(job, details, resume) {
+  const batch = writeBatch(getFirestore(app));
+  const application = doc(applications);
+  batch.set(application, {
     jobId: job.id,
     jobTitle: job.title,
     company: job.company,
     ...details,
+    ...(resume ? { hasResume: true } : {}),
     createdAt: serverTimestamp(),
   });
+  if (resume) batch.set(doc(resumes, application.id), { content: Bytes.fromUint8Array(resume) });
+  return batch.commit();
 }
 
 export async function loadApplications() {
   const snapshot = await getDocsFromServer(query(applications, orderBy('createdAt', 'desc')));
-  return snapshot.docs.map(entry => entry.data());
+  return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+}
+
+export function watchResumeApplications(onChange, onError) {
+  return onSnapshot(query(applications, where('hasResume', '==', true)), snapshot => {
+    onChange(snapshot.docs.map(entry => entry.data().createdAt.toMillis()));
+  }, onError);
+}
+
+export async function loadResume(applicationId) {
+  const snapshot = await getDocFromServer(doc(resumes, applicationId));
+  if (!snapshot.exists()) throw new Error('Résumé unavailable.');
+  return snapshot.data().content.toUint8Array();
 }
 
 function publishedJobs(records) {

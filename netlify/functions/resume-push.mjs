@@ -7,7 +7,7 @@ const apiKey = 'AIzaSyCMgsIcJchKVMffupZsfaylZmxELJwC3MI';
 const adminEmail = 'sharmaprince768@gmail.com';
 const site = 'https://www.resourcifyindia.com';
 const database = `projects/${project}/databases/(default)`;
-const pushHosts = new Set(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com']);
+const pushHosts = new Set(['fcm.googleapis.com', 'jmt17.google.com', 'updates.push.services.mozilla.com', 'web.push.apple.com']);
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function isAdmin(request) {
@@ -35,7 +35,10 @@ async function pushKeys(store) {
 function deviceKey(subscription) {
   const endpoint = new URL(subscription.endpoint);
   if (endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password
-    || !pushHosts.has(endpoint.hostname) || subscription.endpoint.length > 2048) throw new Error('Unsupported push endpoint');
+    || !pushHosts.has(endpoint.hostname) || subscription.endpoint.length > 2048
+    || (endpoint.hostname === 'jmt17.google.com' && !endpoint.pathname.startsWith('/fcm/send/'))) {
+    throw new Error('Unsupported push endpoint');
+  }
   return 'device/' + createHash('sha256').update(subscription.endpoint).digest('hex');
 }
 

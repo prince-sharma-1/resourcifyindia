@@ -1,13 +1,9 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp, query, orderBy, where, onSnapshot, writeBatch, Bytes } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp, query, orderBy, where, onSnapshot, addDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
 
-const app = initializeApp({
-  apiKey: 'AIzaSyCMgsIcJchKVMffupZsfaylZmxELJwC3MI',
-  authDomain: 'resourcifyindia-42e8a.firebaseapp.com',
-  projectId: 'resourcifyindia-42e8a',
-  appId: '1:191195250976:web:c6f19ef5ea36bbcc3f5745',
-});
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const workspace = doc(getFirestore(app), 'crm', 'workspace');
 const publicJobs = collection(getFirestore(app), 'publicJobs');
@@ -43,19 +39,23 @@ export async function loadPublicJobs() {
   return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
 }
 
-export function submitApplication(job, details, resume) {
-  const batch = writeBatch(getFirestore(app));
-  const application = doc(applications);
-  batch.set(application, {
+export async function submitApplication(job, details, resume) {
+  const application = {
     jobId: job.id,
     jobTitle: job.title,
     company: job.company,
     ...details,
-    ...(resume ? { hasResume: true } : {}),
-    createdAt: serverTimestamp(),
-  });
-  if (resume) batch.set(doc(resumes, application.id), { content: Bytes.fromUint8Array(resume) });
-  return batch.commit();
+  };
+  if (!resume) return addDoc(applications, { ...application, createdAt: serverTimestamp() });
+  const form = new FormData();
+  for (const [key, value] of Object.entries(application)) form.append(key, value);
+  form.append('resume', new Blob([resume], { type: 'application/pdf' }), 'resume.pdf');
+  const response = await fetch('/.netlify/functions/resume-push?action=apply', { method: 'POST', body: form });
+  if (!response.ok) {
+    const error = new Error('Could not submit résumé.');
+    if (response.status === 403) error.code = 'permission-denied';
+    throw error;
+  }
 }
 
 export async function loadApplications() {

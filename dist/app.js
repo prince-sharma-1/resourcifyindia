@@ -62,6 +62,7 @@ openCRM.onclick = async () => {
     db = records;
     $('#landing').hidden = true;
     $('#crm').hidden = false;
+    void setupStaffPush(session);
     $('#crm-status').textContent = '';
     loginStatus.textContent = '';
     refresh();
@@ -78,6 +79,8 @@ openCRM.onclick = async () => {
 async function closeCRM(signOut) {
   if (!staff || saving) return;
   const session = staff;
+  $('#crm-push-toggle').hidden = true;
+  $('#crm-push-status').textContent = '';
   session.stopResumeNotifications();
   resumeTimes = [];
   renderResumeNotification();
@@ -102,6 +105,40 @@ async function closeCRM(signOut) {
 
 $('#crm-close').onclick = () => closeCRM(false);
 $('#crm-signout').onclick = () => closeCRM(true);
+
+async function setupStaffPush(session) {
+  const button = $('#crm-push-toggle');
+  const status = $('#crm-push-status');
+  try {
+    const push = await import('./resume-push.js');
+    const device = await push.setupResumePush();
+    if (staff !== session || !device) return;
+    function updateLabel() {
+      button.textContent = push.resumePushEnabled(device) ? 'Disable browser push' : 'Enable browser push';
+    }
+    updateLabel();
+    button.hidden = false;
+    button.disabled = false;
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = '';
+      try {
+        const enabled = push.resumePushEnabled(device);
+        await (enabled ? push.disableResumePush(device) : push.enableResumePush(device));
+        if (staff === session) status.textContent = enabled ? 'Browser push disabled.' : 'Browser push enabled on this device.';
+      } catch (error) {
+        if (staff === session) status.textContent = error.code ? 'Could not change browser push. Try again.' : error.message;
+      } finally {
+        if (staff === session) {
+          updateLabel();
+          button.disabled = false;
+        }
+      }
+    };
+  } catch {
+    if (staff === session) status.textContent = 'Browser push could not be initialized.';
+  }
+}
 
 async function commitRecords(records, status, message) {
   if (!staff || saving) return false;

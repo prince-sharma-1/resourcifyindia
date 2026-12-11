@@ -10,7 +10,7 @@ self.addEventListener('push', event => {
       tag: `resume-${message.id}`,
     });
     const cache = await caches.open('resourcify-push-receipt');
-    await cache.put('/last-resume-notification', new Response(message.id));
+    await cache.put('/last-resume-notification', Response.json({ id: message.id, receivedAt: Date.now() }));
   })());
 });
 

@@ -123,6 +123,11 @@ async function setupStaffPush(session) {
     updateLabel();
     button.hidden = false;
     button.disabled = false;
+    const receipt = await push.lastResumePush();
+    if (staff !== session) return;
+    if (receipt?.receivedAt) {
+      status.textContent = `Last push received on this device at ${new Date(receipt.receivedAt).toLocaleString()}.`;
+    }
     test.onclick = async () => {
       test.disabled = true;
       try {

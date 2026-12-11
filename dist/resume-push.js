@@ -60,12 +60,18 @@ export async function testResumePush() {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Could not send a test notification.');
   if (result.accepted) {
-    const cache = await caches.open('resourcify-push-receipt');
     for (let attempt = 0; attempt < 8; attempt++) {
-      const receipt = await cache.match('/last-resume-notification');
-      if (await receipt?.text() === result.id) return { ...result, displayed: true };
+      const receipt = await lastResumePush();
+      if (receipt?.id === result.id) return { ...result, displayed: true };
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
   }
   return { ...result, displayed: false };
+}
+
+export async function lastResumePush() {
+  const cache = await caches.open('resourcify-push-receipt');
+  const response = await cache.match('/last-resume-notification');
+  if (!response || !response.headers.get('Content-Type')?.includes('application/json')) return null;
+  return response.json();
 }

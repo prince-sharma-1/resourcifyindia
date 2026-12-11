@@ -16,7 +16,7 @@ function renderJobs() {
     <span class="tag">${escapeHtml(job.sector)}</span>
     <h3>${escapeHtml(job.title)}</h3>
     <p>${escapeHtml(job.company)}<br>${escapeHtml(job.location)} · ${Number(job.vacancies)} positions</p>
-    <div class="job-bottom"><span>${escapeHtml(job.salary)}</span></div>
+    <div class="job-bottom"><span>${escapeHtml(job.salary)}</span><button class="outline" type="button" data-apply="${escapeHtml(job.id)}" aria-label="Apply for ${escapeHtml(job.title)}">Apply</button></div>
   </article>`).join('');
 }
 
@@ -138,6 +138,95 @@ $('#record-form').onsubmit=async e=>{e.preventDefault();const values=Object.from
     : [...db[tab], { id: crypto.randomUUID(), ...values }];
   if (await commitRecords({ ...db, [tab]: rows }, $('#form-status'), tab === 'jobs' && values.status === 'Published' ? 'Job published to the website.' : 'Record saved.')) {
     $('#record-dialog').close();
+  }
+};
+
+const applicationDialog = $('#application-dialog');
+const applicationForm = $('#application-form');
+const applicationStatus = $('#application-status');
+const applicationSubmit = applicationForm.querySelector('[type="submit"]');
+const applicationFields = applicationForm.querySelector('.application-fields');
+let applicationJob = null;
+let submittingApplication = false;
+
+$('#job-list').onclick = event => {
+  const button = event.target.closest('[data-apply]');
+  if (!button) return;
+  applicationJob = publicJobs.find(job => job.id === button.dataset.apply);
+  if (!applicationJob) return;
+  applicationForm.reset();
+  applicationFields.hidden = false;
+  applicationSubmit.hidden = false;
+  applicationStatus.textContent = '';
+  $('#application-opening').textContent = `${applicationJob.title} · ${applicationJob.company}`;
+  applicationDialog.showModal();
+};
+$('#application-close').onclick = () => applicationDialog.close();
+applicationDialog.oncancel = event => {
+  if (submittingApplication) event.preventDefault();
+};
+applicationForm.onsubmit = async event => {
+  event.preventDefault();
+  if (submittingApplication || !applicationJob || applicationSubmit.hidden) return;
+  const details = Object.fromEntries([...new FormData(applicationForm)].map(([key, value]) => [key, value.trim()]));
+  if (!details.name || !/^[^ @]+@[^ @]+[.][^ @]+$/.test(details.email)
+    || !/^[+]?[0-9][0-9 ()-]{6,23}$/.test(details.phone)) {
+    applicationStatus.textContent = 'Enter your full name, a valid email address, and a phone number.';
+    return;
+  }
+  submittingApplication = true;
+  applicationSubmit.disabled = true;
+  $('#application-close').disabled = true;
+  applicationStatus.textContent = 'Sending your application…';
+  try {
+    const firebase = await import('./crm-firebase.js');
+    await firebase.submitApplication(applicationJob, details);
+    applicationForm.reset();
+    applicationFields.hidden = true;
+    applicationSubmit.hidden = true;
+    applicationStatus.textContent = 'Application received.';
+  } catch (error) {
+    applicationStatus.textContent = error.code === 'permission-denied'
+      ? 'This opening may have changed. Close this form and refresh the openings before trying again.'
+      : 'Could not send your application. Check your connection and try again.';
+  } finally {
+    submittingApplication = false;
+    applicationSubmit.disabled = false;
+    $('#application-close').disabled = false;
+    if (applicationSubmit.hidden) $('#application-close').focus();
+  }
+};
+
+const inbox = $('#applications-inbox');
+const inboxStatus = $('#applications-status');
+const inboxList = $('#applications-list');
+let inboxRequest = 0;
+inbox.onclose = () => {
+  inboxRequest++;
+  inboxList.replaceChildren();
+  inboxStatus.textContent = '';
+};
+$('#crm-applications').onclick = async () => {
+  if (!staff) return;
+  const request = ++inboxRequest;
+  inboxStatus.textContent = 'Loading applications…';
+  inbox.showModal();
+  try {
+    const applications = await staff.firebase.loadApplications();
+    if (!inbox.open || request !== inboxRequest) return;
+    for (const application of applications) {
+      const row = inboxList.insertRow();
+      const received = application.createdAt?.toDate().toLocaleString() ?? '';
+      const opening = `${application.jobTitle} · ${application.company}`;
+      for (const value of [received, opening, application.name, application.email, application.phone]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    inboxStatus.textContent = applications.length ? '' : 'No applications received yet.';
+  } catch {
+    if (inbox.open && request === inboxRequest) {
+      inboxStatus.textContent = 'Could not load applications. Close this window and try again.';
+    }
   }
 };
 renderJobs();

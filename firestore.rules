@@ -34,6 +34,28 @@ service cloud.firestore {
       allow create, update: if isCrmAdmin() && validPublicJob();
     }
 
+    match /jobApplications/{id} {
+      allow get, list: if isCrmAdmin();
+      allow create: if validApplication();
+    }
+
+    function validApplication() {
+      let application = request.resource.data;
+      return application.keys().hasOnly(['jobId', 'jobTitle', 'company', 'name', 'email', 'phone', 'createdAt'])
+        && application.jobId is string && application.jobId.matches('^[a-zA-Z0-9_-]{1,100}$')
+        && application.name is string && application.name.trim().size() > 0 && application.name.size() <= 100
+        && application.email is string && application.email.size() <= 254
+        && application.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')
+        && application.phone is string && application.phone.matches('^[+]?[0-9][0-9 ()-]{6,23}$')
+        && application.createdAt == request.time
+        && matchesPublicOpening(application);
+    }
+
+    function matchesPublicOpening(application) {
+      let job = get(/databases/$(database)/documents/publicJobs/$(application.jobId)).data;
+      return application.jobTitle == job.title && application.company == job.company;
+    }
+
     function validPublicJob() {
       let job = request.resource.data;
       return job.keys().hasOnly(['title', 'company', 'sector', 'location', 'salary', 'vacancies'])

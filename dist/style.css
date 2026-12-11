@@ -199,3 +199,24 @@
   margin: 16px auto;
   padding: 0 20px;
 }
+
+.application-fields {
+  display: grid;
+  gap: 14px;
+}
+.application-fields label {
+  display: grid;
+  gap: 6px;
+}
+.application-fields input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+#applications-inbox {
+  width: min(880px, calc(100% - 24px));
+}
+#applications-inbox td {
+  overflow-wrap: anywhere;
+}

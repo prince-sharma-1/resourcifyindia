@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, runTransaction, addDoc, serverTimestamp, query, orderBy } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCMgsIcJchKVMffupZsfaylZmxELJwC3MI',
@@ -11,6 +11,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const workspace = doc(getFirestore(app), 'crm', 'workspace');
 const publicJobs = collection(getFirestore(app), 'publicJobs');
+const applications = collection(getFirestore(app), 'jobApplications');
 const recordTypes = ['employees', 'firms', 'jobs', 'enquiries'];
 
 function readWorkspace(snapshot) {
@@ -39,6 +40,21 @@ export async function loadWorkspace() {
 export async function loadPublicJobs() {
   const snapshot = await getDocsFromServer(publicJobs);
   return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+}
+
+export function submitApplication(job, details) {
+  return addDoc(applications, {
+    jobId: job.id,
+    jobTitle: job.title,
+    company: job.company,
+    ...details,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function loadApplications() {
+  const snapshot = await getDocsFromServer(query(applications, orderBy('createdAt', 'desc')));
+  return snapshot.docs.map(entry => entry.data());
 }
 
 function publishedJobs(records) {

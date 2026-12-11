@@ -45,7 +45,13 @@ async function manageDevice(request, store) {
   if (Number(request.headers.get('Content-Length')) > 4096) return json({ error: 'Request too large.' }, 413);
   const subscription = await request.json();
   let key;
-  try { key = deviceKey(subscription); } catch { return json({ error: 'Unsupported browser push endpoint.' }, 400); }
+  try {
+    key = deviceKey(subscription);
+  } catch {
+    let host = 'unknown';
+    try { host = new URL(subscription.endpoint).hostname; } catch {}
+    return json({ error: `Unsupported browser push endpoint (${host}).` }, 400);
+  }
   if (request.method === 'DELETE') {
     await store.delete(key);
   } else {

@@ -9,7 +9,7 @@ async function manageDevice(method, subscription) {
   const response = await fetch(endpoint, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: subscription ? JSON.stringify(subscription) : undefined,
+    body: subscription ? JSON.stringify(subscription.toJSON()) : undefined,
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Browser push could not be updated.');

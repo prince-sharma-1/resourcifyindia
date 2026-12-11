@@ -1,5 +1,5 @@
 # Resourcify India client demo
 
-Website demo for Resourcify India with searchable fictional openings and a browser-local CRM for employees, firms, openings and enquiries. All seeded records are fictional. No requests are sent, there is no authentication, and records are not shared between browsers.
+The Staff CRM uses Google sign-in and Cloud Firestore for shared employee, firm, opening and enquiry records. The rules in `firestore.rules` restrict access to the approved Google account. The shared workspace starts empty. Existing browser-local demo records are not imported. Public sample openings and applications are separate from the staff workspace. The public staffing enquiry form is handled by Netlify.
 
-Serve `dist` with a static HTTP server. The font has a system fallback if Google Fonts is unavailable. Before production, add authenticated staff access, a shared database, access controls, consent and retention workflows, and verified business details.
+Serve `dist` with a static HTTP server to preview the public site. For staff sign-in, use the authorized production domain. The Firestore workspace currently stores its records in one versioned document, which is subject to Firestore's 1 MiB document limit.

@@ -193,3 +193,9 @@
 @media (max-width: 620px) {
   .site-nav { gap: 4px 16px; width: 100%; }
 }
+.crm-login-status:empty { display: none; }
+.crm-login-status {
+  max-width: 1192px;
+  margin: 16px auto;
+  padding: 0 20px;
+}

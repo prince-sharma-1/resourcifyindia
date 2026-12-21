@@ -220,3 +220,5 @@
 #applications-inbox td {
   overflow-wrap: anywhere;
 }
+
+footer,.info-links{flex-wrap:wrap}.info-links{display:flex;gap:1rem;font-size:14px}.info-links a,.company-content p a,form p a,.sector-link{text-decoration:underline;text-underline-offset:4px}.sector-link{display:inline-block;margin-top:1rem;font-weight:700}.data-note{grid-column:1/-1;font-size:14px}.company-content>p+h2{margin-top:2rem}.company-content>h2{font-size:clamp(24px,4vw,38px);letter-spacing:-.03em}.hero h1{overflow-wrap:anywhere;font-size:clamp(36px,5vw,72px)}footer .crm-login-status{flex-basis:100%}

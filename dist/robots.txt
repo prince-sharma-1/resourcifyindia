@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://resourcifyindia.com/sitemap.xml
+Sitemap: https://www.resourcifyindia.com/sitemap.xml

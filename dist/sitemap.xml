@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://resourcifyindia.com/</loc>
-  </url>
+  <url><loc>https://www.resourcifyindia.com/</loc></url>
+  <url><loc>https://www.resourcifyindia.com/about-us</loc></url>
+  <url><loc>https://www.resourcifyindia.com/hospitality-staffing</loc></url>
+  <url><loc>https://www.resourcifyindia.com/industrial-staffing</loc></url>
+  <url><loc>https://www.resourcifyindia.com/manufacturing-staffing</loc></url>
+  <url><loc>https://www.resourcifyindia.com/our-purpose</loc></url>
+  <url><loc>https://www.resourcifyindia.com/our-valued-associations</loc></url>
+  <url><loc>https://www.resourcifyindia.com/privacy</loc></url>
+  <url><loc>https://www.resourcifyindia.com/terms</loc></url>
 </urlset>
